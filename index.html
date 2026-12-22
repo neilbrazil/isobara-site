@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Isobara: a headache diary that records the air pressure</title>
+<meta name="description" content="Log a headache in one tap. Isobara stamps it with the air pressure and how fast it was falling, so after a few weeks your own diary shows whether the weather sets you off. No account, no ads.">
+<link rel="canonical" href="https://neilbrazil.github.io/isobara-site/">
+<meta property="og:title" content="Isobara: does the weather give you headaches?">
+<meta property="og:description" content="A headache diary that records the air pressure every time you log one. No account, no ads, your diary stays on your iPhone.">
+<meta property="og:url" content="https://neilbrazil.github.io/isobara-site/">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#f4f6fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1024" media="(prefers-color-scheme: dark)">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "MobileApplication",
+  "name": "Isobara",
+  "operatingSystem": "iOS 18 or later",
+  "applicationCategory": "HealthApplication",
+  "description": "A headache and migraine diary that records the barometric pressure with every headache you log.",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<style>
+  :root {
+    color-scheme: light dark;
+    --paper: #f4f6fb;
+    --surface: #ffffff;
+    --ink: #151b36;
+    --muted: #59617f;
+    --rule: #d9deec;
+    --accent: #3b4bc8;
+    --on-accent: #ffffff;
+    --line: #2f5fd0;
+    --forecast: #8fa9e6;
+    --mild: #b78610;
+    --moderate: #c85a1a;
+    --severe: #b82430;
+    --display: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+    --text: -apple-system, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --scale: 1;
+    --shift: 0%;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #0c1024;
+      --surface: #161c38;
+      --ink: #eef0fa;
+      --muted: #a3a9c3;
+      --rule: #2a3254;
+      --accent: #8c97ff;
+      --on-accent: #0c1024;
+      --line: #7fa6ff;
+      --forecast: #4a629e;
+      --mild: #f2c14e;
+      --moderate: #f28c4e;
+      --severe: #ff5a64;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 1.0625rem/1.6 var(--text);
+  }
+  a { color: var(--accent); text-underline-offset: 0.18em; }
+  a:focus-visible, summary:focus-visible, .cta:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  .wrap { max-width: 68rem; margin-inline: auto; padding-inline: 1.5rem; }
+
+  /* Top bar */
+  .bar { display: flex; align-items: center; justify-content: space-between; padding-top: 1.5rem; }
+  .brand { display: flex; align-items: center; gap: 0.6rem; font: 700 1.25rem/1 var(--display); color: var(--ink); text-decoration: none; }
+  .brand svg { width: 2rem; height: 2rem; }
+  .bar nav a { color: var(--muted); text-decoration: none; margin-left: 1.25rem; font-size: 0.95rem; }
+  .bar nav a:hover { color: var(--ink); }
+
+  /* Hero */
+  .hero { padding-top: 3.5rem; }
+  h1 {
+    font: 800 clamp(2.6rem, 7vw, 5rem)/1.02 var(--display);
+    letter-spacing: -0.025em;
+    margin: 0;
+    max-width: 14ch;
+  }
+  .lede { font-size: clamp(1.15rem, 2.2vw, 1.35rem); line-height: 1.5; color: var(--muted); max-width: 34rem; margin: 1.4rem 0 2rem; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; }
+  .cta {
+    display: inline-flex; align-items: center; gap: 0.6rem;
+    background: var(--accent); color: var(--on-accent);
+    font: 600 1.05rem/1 var(--text);
+    padding: 1rem 1.4rem; border-radius: 999px; text-decoration: none;
+  }
+  .cta svg { width: 1.15rem; height: 1.15rem; fill: currentColor; }
+  .fine { color: var(--muted); font-size: 0.95rem; }
+
+  /* The curve */
+  .chart { margin: 1.5rem auto 0; overflow: hidden; }
+  .chart-top { position: relative; height: 5rem; }
+  .curve { display: block; width: calc(100% * var(--scale)); margin-left: calc(-1 * var(--shift)); height: auto; overflow: visible; }
+  .grid { stroke: var(--rule); stroke-width: 1.5; }
+  .tick { fill: var(--muted); font: 500 15px var(--text); }
+  .leader { stroke: var(--severe); stroke-width: 2; }
+  .now { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 3 5; }
+  .line, .forecast { fill: none; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+  .line { stroke: var(--line); }
+  .forecast { stroke: var(--forecast); stroke-dasharray: 2 10; }
+  .mark { stroke: var(--paper); stroke-width: 4; }
+  .mark.mild { fill: var(--mild); }
+  .mark.moderate { fill: var(--moderate); }
+  .mark.severe { fill: var(--severe); }
+  .callout {
+    position: absolute; bottom: 0;
+    left: calc(61.44% * var(--scale) - var(--shift));
+    transform: translateX(-50%);
+    background: var(--surface); border: 1px solid var(--rule); border-radius: 14px;
+    padding: 0.65rem 0.9rem; font-size: 0.92rem; line-height: 1.35; white-space: nowrap;
+    box-shadow: 0 6px 24px -12px rgb(21 27 54 / 0.35);
+  }
+  .callout b { display: block; font-weight: 600; }
+  .callout span { color: var(--muted); }
+  .chart figcaption { color: var(--muted); font-size: 0.85rem; margin-top: 0.75rem; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 2.2s cubic-bezier(.45,0,.25,1) 0.2s forwards; }
+    .forecast, .now, .callout, .leader { opacity: 0; animation: show 0.6s ease-out 2.3s forwards; }
+    .mark { transform-box: fill-box; transform-origin: center; transform: scale(0); animation: pop 0.45s cubic-bezier(.3,1.6,.5,1) forwards; }
+    .mark:nth-of-type(1) { animation-delay: 1.15s; }
+    .mark:nth-of-type(2) { animation-delay: 1.45s; }
+    .mark:nth-of-type(3) { animation-delay: 1.85s; }
+    @keyframes draw { to { stroke-dashoffset: 0; } }
+    @keyframes show { to { opacity: 1; } }
+    @keyframes pop { to { transform: scale(1); } }
+  }
+
+  /* Sections */
+  main > section { margin-top: 7rem; }
+  h2 { font: 750 clamp(1.9rem, 4vw, 2.75rem)/1.1 var(--display); letter-spacing: -0.02em; margin: 0 0 1rem; max-width: 20ch; }
+  h3 { font: 700 1.3rem/1.25 var(--display); margin: 0 0 0.5rem; }
+  .intro { color: var(--muted); max-width: 36rem; margin: 0 0 3rem; font-size: 1.15rem; }
+  p { margin: 0 0 1rem; }
+
+  /* How it works: a real sequence, so the steps are numbered */
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 2.5rem; grid-template-columns: repeat(3, 1fr); counter-reset: step; }
+  .steps > li { counter-increment: step; }
+  .steps > li::before {
+    content: counter(step);
+    display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%;
+    border: 2px solid var(--line); color: var(--line); font: 700 1.05rem/1 var(--display); margin-bottom: 1rem;
+  }
+  .steps p { color: var(--muted); }
+  .demo { margin-top: 1.5rem; }
+
+  .widget {
+    width: 11.5rem; aspect-ratio: 1; border-radius: 1.6rem; padding: 1rem;
+    background: var(--surface); border: 1px solid var(--rule);
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .widget .reading { font: 700 1.5rem/1 var(--display); }
+  .widget .reading small { display: block; font: 500 0.8rem/1.4 var(--text); color: var(--muted); }
+  .widget .press { background: var(--accent); color: var(--on-accent); border-radius: 999px; text-align: center; font-weight: 600; font-size: 0.9rem; padding: 0.55rem 0.4rem; }
+
+  .row {
+    background: var(--surface); border: 1px solid var(--rule); border-radius: 1rem; padding: 0.9rem 1rem;
+    display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.75rem; align-items: center; max-width: 19rem;
+  }
+  .dot { width: 0.8rem; height: 0.8rem; border-radius: 50%; background: var(--moderate); grid-row: span 2; }
+  .row strong { font-weight: 600; }
+  .row span { color: var(--muted); font-size: 0.92rem; font-variant-numeric: tabular-nums; }
+
+  .finding {
+    border-left: 4px solid var(--line); padding: 0.2rem 0 0.2rem 1rem; max-width: 20rem;
+    font: 600 1.05rem/1.45 var(--display);
+  }
+
+  /* Warnings */
+  .split { display: grid; grid-template-columns: 1.1fr 1fr; gap: 4rem; align-items: center; }
+  .notice {
+    background: var(--surface); border: 1px solid var(--rule); border-radius: 1.25rem;
+    padding: 1rem 1.1rem; display: grid; grid-template-columns: auto 1fr auto; gap: 0.1rem 0.8rem; max-width: 24rem;
+    box-shadow: 0 18px 40px -24px rgb(21 27 54 / 0.4);
+  }
+  .notice .icon { grid-row: span 2; width: 2.4rem; height: 2.4rem; }
+  .notice b { font-weight: 600; }
+  .notice time { color: var(--muted); font-size: 0.85rem; }
+  .notice p { grid-column: 2 / 4; margin: 0; }
+  .ticks { list-style: none; padding: 0; margin: 1.5rem 0 0; }
+  .ticks li { padding-left: 1.6rem; position: relative; margin-bottom: 0.6rem; }
+  .ticks li::before { content: ""; position: absolute; left: 0; top: 0.55em; width: 0.7rem; height: 0.7rem; border-radius: 50%; border: 2px solid var(--line); }
+
+  /* Free and Pro */
+  .plans { display: grid; grid-template-columns: 1fr 1fr; border-top: 2px solid var(--ink); }
+  .plans > div { padding: 2rem 2rem 0 0; }
+  .plans > div + div { padding-left: 2rem; border-left: 1px solid var(--rule); }
+  .plans ul { padding-left: 1.2rem; margin: 0 0 1rem; }
+  .plans li { margin-bottom: 0.45rem; }
+  .plans .note { color: var(--muted); font-size: 0.95rem; }
+
+  /* Privacy */
+  .private { background: var(--surface); border-radius: 2rem; padding: 3rem; display: grid; grid-template-columns: 1fr 1.2fr; gap: 3rem; }
+  .private ul { margin: 0; padding-left: 1.2rem; }
+  .private li { margin-bottom: 0.5rem; }
+
+  /* Questions */
+  .faq > * { max-width: 46rem; }
+  details { border-top: 1px solid var(--rule); padding: 1.1rem 0; }
+  details:last-of-type { border-bottom: 1px solid var(--rule); }
+  summary { cursor: pointer; font: 650 1.1rem/1.4 var(--display); list-style: none; display: flex; justify-content: space-between; gap: 1rem; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; color: var(--muted); font-weight: 400; font-size: 1.4rem; line-height: 1; }
+  details[open] summary::after { content: "\2212"; }
+  .ask { margin-top: 2rem; }
+  details p { color: var(--muted); margin: 0.75rem 0 0; }
+
+  .close { text-align: left; padding-bottom: 2rem; }
+  footer { border-top: 1px solid var(--rule); margin-top: 6rem; padding: 2rem 0 3rem; color: var(--muted); font-size: 0.9rem; }
+  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem 2rem; }
+  footer p { margin: 0; max-width: 40rem; }
+  footer a { color: var(--muted); }
+
+  @media (max-width: 860px) {
+    .steps, .split, .plans, .private { grid-template-columns: 1fr; }
+    .split { gap: 2.5rem; }
+    .plans > div, .plans > div + div { padding: 1.75rem 0 0; border-left: 0; }
+    .plans > div + div { border-top: 1px solid var(--rule); margin-top: 1.75rem; }
+    .private { padding: 2rem 1.5rem; gap: 1.5rem; border-radius: 1.5rem; }
+  }
+  @media (max-width: 640px) {
+    :root { --scale: 1.7; --shift: 62%; }
+    .bar nav a:not(:last-child) { display: none; }
+    .hero { padding-top: 2.5rem; }
+    main > section { margin-top: 5rem; }
+    .callout { font-size: 0.85rem; }
+  }
+</style>
+</head>
+<body>
+
+<header class="wrap bar">
+  <a class="brand" href="./" aria-label="Isobara home">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" style="fill:var(--accent)"/><path d="M5 12 C11 8 15 16 21 12 S27 9 27 9 M5 20 C11 16 15 24 21 20 S27 17 27 17" style="stroke:var(--on-accent);fill:none" stroke-width="2.4" stroke-linecap="round"/></svg>
+    Isobara
+  </a>
+  <nav aria-label="Site">
+    <a href="#how">How it works</a>
+    <a href="#pro">Free and Pro</a>
+    <a href="#questions">Help</a>
+  </nav>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <h1>Does the weather give you headaches?</h1>
+    <p class="lede">
+      Isobara is a headache diary that records the air pressure every time you
+      log one. After a few weeks, your own diary can answer the question.
+    </p>
+    <div class="actions">
+      <!-- Swap for the App Store link once the app is live. -->
+      <a class="cta" href="#questions" id="get">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.3 1.2 9.7.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8 1.5 0 1.9.8 3.2.8 1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8 0 0-2.5-1-2.5-3.8zM14 5.5c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1.1.1 2.1-.6 2.8-1.4z"/></svg>
+        Coming soon to the App Store
+      </a>
+      <span class="fine">Free for iPhone and iPad. No account, no ads.</span>
+    </div>
+  </div>
+
+  <figure class="wrap chart">
+    <div class="chart-top" aria-hidden="true">
+      <div class="callout">
+        <b>Severe headache, Thursday 2 pm</b>
+        <span>1000 hPa, down 7 hPa in 12 hours</span>
+      </div>
+    </div>
+    <svg class="curve" viewBox="0 0 1200 340" role="img" aria-labelledby="curve-title curve-desc">
+  <title id="curve-title">Ten days of air pressure with three headaches marked</title>
+  <desc id="curve-desc">Illustrative data. Pressure falls sharply twice; two of the three headaches come soon after a fall. A dashed line continues past now as the forecast.</desc>
+  <line x1="8" x2="1130" y1="261.4" y2="261.4" class="grid"/><text x="1140" y="266.4" class="tick">1000</text><line x1="8" x2="1130" y1="165.0" y2="165.0" class="grid"/><text x="1140" y="170.0" class="tick">1010</text><line x1="8" x2="1130" y1="68.6" y2="68.6" class="grid"/><text x="1140" y="73.6" class="tick">1020</text>
+  <line x1="905.6" x2="905.6" y1="14" y2="310" class="now"/>
+  <text x="913.6" y="26" class="tick">Now</text>
+  <path d="M905.6,265.4 L910.3,262.9 L915.0,260.3 L919.6,257.5 L924.3,254.6 L929.0,251.6 L933.6,248.5 L938.3,245.3 L943.0,242.0 L947.7,238.7 L952.4,235.4 L957.0,232.2 L961.7,229.0 L966.4,226.1 L971.0,223.4 L975.7,221.0 L980.4,219.0 L985.1,217.6 L989.8,216.9 L994.4,216.9 L999.1,217.6 L1003.8,219.0 L1008.5,221.0 L1013.1,223.3 L1017.8,225.8 L1022.5,228.0 L1027.2,230.0 L1031.8,231.4 L1036.5,232.2 L1041.2,232.6 L1045.8,232.4 L1050.5,231.9 L1055.2,231.1 L1059.9,230.1 L1064.5,228.9 L1069.2,227.8 L1073.9,226.6 L1078.6,225.4 L1083.2,224.3 L1087.9,223.3 L1092.6,222.4 L1097.3,221.5 L1102.0,220.8 L1106.6,220.1 L1111.3,217.7 L1116.0,215.3 L1120.7,213.1 L1125.3,211.0 L1130.0,209.0" class="forecast"/>
+  <path d="M8.0,126.4 L12.7,123.2 L17.4,119.9 L22.0,116.7 L26.7,113.5 L31.4,110.4 L36.0,107.3 L40.7,104.4 L45.4,101.5 L50.1,98.8 L54.8,96.2 L59.4,93.7 L64.1,91.4 L68.8,89.2 L73.5,87.2 L78.1,85.3 L82.8,83.6 L87.5,82.1 L92.2,80.8 L96.8,79.6 L101.5,78.7 L106.2,77.9 L110.8,77.2 L115.5,76.8 L120.2,76.5 L124.9,76.3 L129.6,76.3 L134.2,76.5 L138.9,76.7 L143.6,77.1 L148.2,77.6 L152.9,78.2 L157.6,78.8 L162.3,79.5 L166.9,80.3 L171.6,81.1 L176.3,82.0 L181.0,82.8 L185.7,83.7 L190.3,84.5 L195.0,85.3 L199.7,86.1 L204.3,86.8 L209.0,87.5 L213.7,88.1 L218.4,88.6 L223.1,89.1 L227.7,89.4 L232.4,89.6 L237.1,89.8 L241.8,89.9 L246.4,89.9 L251.1,89.8 L255.8,89.6 L260.4,89.4 L265.1,89.2 L269.8,89.0 L274.5,88.9 L279.1,88.9 L283.8,89.1 L288.5,89.6 L293.2,90.5 L297.9,91.9 L302.5,93.9 L307.2,96.7 L311.9,100.4 L316.6,105.1 L321.2,110.7 L325.9,117.1 L330.6,124.3 L335.2,131.8 L339.9,139.4 L344.6,146.7 L349.3,153.4 L353.9,159.4 L358.6,164.5 L363.3,168.7 L368.0,172.2 L372.6,175.0 L377.3,177.2 L382.0,179.1 L386.7,180.6 L391.4,181.9 L396.0,183.1 L400.7,184.3 L405.4,185.5 L410.1,186.7 L414.7,188.0 L419.4,189.4 L424.1,191.0 L428.8,192.7 L433.4,191.5 L438.1,190.4 L442.8,189.6 L447.4,189.0 L452.1,188.7 L456.8,188.5 L461.5,188.5 L466.1,188.7 L470.8,189.0 L475.5,189.5 L480.2,190.1 L484.9,190.8 L489.5,191.6 L494.2,192.6 L498.9,193.5 L503.6,194.6 L508.2,195.6 L512.9,196.7 L517.6,197.8 L522.2,198.8 L526.9,199.8 L531.6,200.8 L536.3,201.8 L541.0,202.6 L545.6,203.4 L550.3,204.1 L555.0,204.7 L559.6,205.2 L564.3,205.5 L569.0,205.8 L573.7,205.9 L578.4,205.9 L583.0,205.8 L587.7,205.6 L592.4,205.2 L597.0,204.7 L601.7,204.1 L606.4,203.4 L611.1,202.6 L615.8,201.7 L620.4,200.8 L625.1,199.7 L629.8,198.7 L634.5,197.6 L639.1,196.5 L643.8,195.4 L648.5,194.4 L653.1,193.6 L657.8,192.9 L662.5,192.5 L667.2,192.4 L671.9,192.8 L676.5,193.9 L681.2,195.7 L685.9,198.4 L690.5,202.2 L695.2,207.2 L699.9,213.2 L704.6,220.0 L709.2,227.4 L713.9,235.0 L718.6,242.2 L723.3,248.9 L728.0,254.7 L732.6,259.6 L737.3,263.7 L742.0,267.1 L746.6,269.9 L751.3,272.3 L756.0,274.3 L760.7,276.2 L765.4,277.9 L770.0,279.6 L774.7,281.2 L779.4,282.8 L784.0,284.5 L788.7,286.1 L793.4,287.7 L798.1,289.4 L802.8,291.1 L807.4,290.4 L812.1,289.7 L816.8,289.1 L821.5,288.5 L826.1,287.9 L830.8,287.2 L835.5,286.6 L840.1,285.9 L844.8,285.2 L849.5,284.3 L854.2,283.4 L858.9,282.4 L863.5,281.4 L868.2,280.1 L872.9,278.8 L877.5,277.3 L882.2,275.7 L886.9,274.0 L891.6,272.1 L896.2,270.0 L900.9,267.8 L905.6,265.4" class="line" pathLength="1"/>
+  <line x1="737.3" x2="737.3" y1="251.7" y2="0" class="leader"/>
+  <circle cx="363.3" cy="168.7" r="9" class="mark moderate" style="--i:0"><title>Moderate headache at 1010 hPa</title></circle><circle cx="466.1" cy="188.7" r="9" class="mark mild" style="--i:1"><title>Mild headache at 1008 hPa</title></circle><circle cx="737.3" cy="263.7" r="9" class="mark severe" style="--i:2"><title>Severe headache at 1000 hPa</title></circle>
+</svg>
+    <figcaption>Ten days in a sample diary. Dots are headaches; the dashed line is the forecast.</figcaption>
+  </figure>
+
+  <section class="wrap" id="how">
+    <h2>Three steps to your own answer</h2>
+    <p class="intro">You only do the first one. Isobara handles the weather, and the pattern comes from your diary, not from an average.</p>
+    <ol class="steps">
+      <li>
+        <h3>Log it in one tap</h3>
+        <p>Tap the widget on your Lock Screen or Home Screen, or say “I have a headache in Isobara” to Siri. During an attack, the Live Activity has “Took meds” and “It’s over”, so you never open the app in pain.</p>
+        <div class="demo widget" aria-hidden="true">
+          <div class="reading">1003 hPa<small>Falling</small></div>
+          <div class="press">I have a headache</div>
+        </div>
+      </li>
+      <li>
+        <h3>The pressure is added for you</h3>
+        <p>Every headache is stamped with the air pressure at that hour and how fast it was changing, from Apple Weather. Forgot to log one? Add it later and the pressure is still filled in.</p>
+        <div class="demo row" aria-hidden="true">
+          <i class="dot"></i><strong>Tuesday, 14:10 to 19:40</strong>
+          <span>Moderate. 1003 hPa, −8 in 12 h</span>
+        </div>
+      </li>
+      <li>
+        <h3>See whether it’s the weather</h3>
+        <p>Once you have headaches on eight different days, Isobara compares them with every pressure drop in your area and tells you plainly what it finds, including when there’s no link.</p>
+        <p class="demo finding" aria-hidden="true">62% of your headache days came within 12 hours of a pressure drop of 6 hPa or more.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="wrap split" id="warnings">
+    <div>
+      <h2>Know before the pressure drops</h2>
+      <p class="intro">Isobara reads the forecast and schedules a warning ahead of each big drop, so it arrives even when the app is closed. Time to take your medication early, drink water or clear the afternoon.</p>
+      <ul class="ticks">
+        <li>A 72-hour pressure chart with your headaches drawn on it</li>
+        <li>Warnings for sharp drops and rises, on whenever you want them</li>
+        <li>The widget keeps the current pressure up to date</li>
+      </ul>
+    </div>
+    <div class="notice" aria-hidden="true">
+      <svg class="icon" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" style="fill:var(--accent)"/><path d="M5 12 C11 8 15 16 21 12 S27 9 27 9 M5 20 C11 16 15 24 21 20 S27 17 27 17" style="stroke:var(--on-accent);fill:none" stroke-width="2.4" stroke-linecap="round"/></svg>
+      <b>Pressure drop ahead</b><time>now</time>
+      <p>Drop of 7 hPa expected tomorrow, 06:00–12:00</p>
+    </div>
+  </section>
+
+  <section class="wrap" id="pro">
+    <h2>Everything you need to log is free</h2>
+    <p class="intro">Your full history stays free forever. Pro is for finding out what sets your headaches off.</p>
+    <div class="plans">
+      <div>
+        <h3>Free</h3>
+        <ul>
+          <li>One-tap logging from widgets, Siri and the Live Activity</li>
+          <li>Intensity, symptoms, medication and notes</li>
+          <li>The pressure chart and forecast warnings</li>
+          <li>Your full history, as far back as you go</li>
+          <li>Apple Health, and export to a file at any time</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Isobara Pro</h3>
+        <ul>
+          <li>Your patterns: your own pressure threshold, and whether short sleep or your cycle play a part</li>
+          <li>Drop warnings tuned to your threshold</li>
+          <li>Medication days per month at a glance</li>
+          <li>A PDF report to take to your doctor</li>
+        </ul>
+        <p class="note">Monthly, yearly with a one-week free trial, or a single purchase.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <div class="private">
+      <div>
+        <h2>Your diary stays on your iPhone</h2>
+        <p>There is no account to make and no server of ours that holds your headaches.</p>
+        <p><a href="privacy.html">Read the privacy policy</a></p>
+      </div>
+      <ul>
+        <li>No account, no sign-in and no ads</li>
+        <li>Your headaches, medication and notes are never sent to us</li>
+        <li>City-level location is all it needs for the weather</li>
+        <li>Covered by your own iCloud Backup</li>
+        <li>Export everything as a backup or a spreadsheet whenever you like</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="wrap faq" id="questions">
+    <h2>Questions</h2>
+    <details>
+      <summary>Where does the pressure come from?</summary>
+      <p>From Apple Weather, for your approximate location. Isobara asks for city-level location only, and it stores hourly pressure for your area so the chart and patterns work offline.</p>
+    </details>
+    <details>
+      <summary>How long until I see a pattern?</summary>
+      <p>Isobara needs headaches on eight different days and two weeks of pressure history. For most people that’s a few weeks. If there’s no clear link, it says so, which is a useful answer too.</p>
+    </details>
+    <details>
+      <summary>Is it only for migraine?</summary>
+      <p>No. Log tension headaches, sinus pressure, joint pain, dizziness, fatigue or a symptom of your own.</p>
+    </details>
+    <details>
+      <summary>Do I need Apple Health?</summary>
+      <p>No. If you connect it, Isobara saves your headaches to Health and reads your sleep and cycle, so Pro can check whether they play a part.</p>
+    </details>
+    <details>
+      <summary>Can I take it to my doctor?</summary>
+      <p>Yes. Pro makes a PDF report with a one-page summary of your headache days, medication days and the pressure on each, ready to print or share.</p>
+    </details>
+    <details>
+      <summary>What happens if I change phone?</summary>
+      <p>Your diary moves with your iCloud Backup. You can also export a backup file and import it on the new phone. Pro comes back with Restore Purchases.</p>
+    </details>
+    <details>
+      <summary>Is Isobara a medical device?</summary>
+      <p>No. It’s a diary. It shows patterns in your own records and doesn’t diagnose or treat anything. Talk to your doctor about your headaches and medication.</p>
+    </details>
+    <p class="ask">Something else? Email <a href="mailto:neilbrazil83+apps@gmail.com">neilbrazil83+apps@gmail.com</a> and you’ll get a reply from the person who makes Isobara.</p>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Isobara is made by Neil Brazil. It is not a medical device. Weather data from Apple Weather. Apple, Apple Weather, Apple Health, iPhone, iPad and App Store are trademarks of Apple Inc.</p>
+    <p><a href="privacy.html">Privacy</a></p>
+  </div>
+</footer>
+
+</body>
+</html>
